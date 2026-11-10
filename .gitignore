@@ -5,6 +5,7 @@
 # Primary Excel workbook(s)
 data/*.xlsx
 data/*.xls
+!ICT_interactions_example_template.xlsx
 
 # Optional CSV exports
 data/*.csv
