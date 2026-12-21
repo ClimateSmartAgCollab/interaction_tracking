@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Update this date when releasing a new version of this page. -->
-  <meta name="release-date" content="2026-11-04">
+  <meta name="release-date" content="2026-12-21">
   <title>Workbook Data Entry</title>
   <style>
     :root {
@@ -216,13 +216,20 @@
 
     #summaries-view,
     #review-view,
+    #researchers-view,
+    #lists-view,
     .editor-form,
     #pending-panel { display: none; }
     #workspace.show-summaries #summaries-view,
     #workspace.show-summaries #pending-panel,
     #workspace.show-review #review-view,
+    #workspace.show-researchers #researchers-view,
+    #workspace.show-researchers #pending-panel,
+    #workspace.show-lists #lists-view,
+    #workspace.show-lists #pending-panel,
     #workspace.show-researcher #researcher-form,
     #workspace.show-engagement #engagement-form,
+    #workspace.show-engagement-edit #engagement-edit-form,
     #workspace.show-interaction #review-view,
     #workspace.show-interaction #interaction-form,
     #workspace.show-bulk #review-view,
@@ -249,8 +256,37 @@
       border-top: 1px solid var(--border);
     }
     .status-group table { margin: 0; }
-    .engagement-summary-row { cursor: pointer; }
-    .engagement-summary-row:hover td { background: #eef5fb; }
+    .engagement-summary-row,
+    .researcher-row,
+    .history-edit-row,
+    .contribution-edit-row { cursor: pointer; }
+    .engagement-summary-row:hover td,
+    .researcher-row:hover td,
+    .history-edit-row:hover td,
+    .contribution-edit-row:hover td { background: #eef5fb; }
+    .row-actions { white-space: nowrap; }
+    .row-actions button { margin: 0 6px 0 0; padding: 4px 8px; }
+    .list-block {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 0 0 16px;
+      background: #fff;
+    }
+    .list-block h3 { margin: 0 0 8px; font-size: 1rem; }
+    .list-add-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .list-add-row input[type="text"] {
+      font: inherit;
+      padding: 6px 8px;
+      min-width: 220px;
+    }
+    .list-add-row button { margin: 0; }
     .review-header {
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -393,7 +429,7 @@
   </header>
   <div class="page">
   <h1>Workbook Data Entry</h1>
-  <p class="note">Add records locally. The workbook stays on this computer. Export downloads a new versioned copy and never overwrites the file you opened.</p>
+  <p class="note">Add, edit, and maintain records locally. The workbook stays on this computer. Export downloads a new versioned copy and never overwrites the file you opened.</p>
 
   <div id="drop-zone">
     <p id="drop-prompt">Drop an Excel workbook (.xlsx) here, or choose a file.</p>
@@ -412,6 +448,8 @@
         <button id="export-btn" type="button" disabled>Export workbook</button>
       </div>
       <div class="chrome-actions">
+        <button id="researchers-btn" type="button">Researchers</button>
+        <button id="lists-btn" type="button">Lists</button>
         <button id="add-researcher-btn" type="button">Add researcher</button>
         <button id="add-engagement-btn" type="button">Add engagement</button>
       </div>
@@ -428,6 +466,25 @@
       <div id="summaries-groups"></div>
     </div>
 
+    <div id="researchers-view">
+      <p><button id="researchers-back" type="button">All Engagements</button></p>
+      <h2>Researchers</h2>
+      <div class="field">
+        <label for="researcher-filter">Filter researchers</label>
+        <input id="researcher-filter" type="search" placeholder="Name, email, ID, organization, or project" autocomplete="off">
+        <p class="hint">Open a researcher to edit or delete. Leave blank to browse all.</p>
+      </div>
+      <p id="researcher-count" class="muted"></p>
+      <div id="researchers-table"></div>
+    </div>
+
+    <div id="lists-view">
+      <p><button id="lists-back" type="button">All Engagements</button></p>
+      <h2>Lists</h2>
+      <p class="muted">Controlled vocabulary values used by Data Entry, Validation, and the Dashboard. Add a value, rename a value, or delete a value that is unused. List columns stay as they are in the workbook.</p>
+      <div id="lists-body"></div>
+    </div>
+
     <div id="review-view">
       <p><button id="back-to-summaries" type="button">All Engagements</button></p>
       <div id="review-header"></div>
@@ -435,7 +492,7 @@
     </div>
 
     <div id="researcher-form" class="editor-form">
-      <h2>Add researcher</h2>
+      <h2 id="researcher-form-title">Add researcher</h2>
       <div id="researcher-errors" class="form-errors" hidden></div>
       <form id="researcher-form-el">
         <div class="field">
@@ -454,7 +511,7 @@
         <div class="field">
           <span class="label" id="project-label">Projects</span>
           <div id="project-options" class="checkboxes" role="group" aria-labelledby="project-label"></div>
-          <p class="hint">Choose one or more. Stored as a semicolon-separated list. Projects cannot be created here.</p>
+          <p class="hint">Choose one or more. Stored as a semicolon-separated list. Add a new project on the Lists screen first.</p>
         </div>
         <div class="field">
           <label for="researcher-status">Status</label>
@@ -479,14 +536,15 @@
           </div>
         </div>
         <div class="button-row">
-          <button type="submit">Add to workbook</button>
+          <button id="researcher-submit" type="submit">Add to workbook</button>
+          <button id="researcher-delete" type="button" hidden>Delete researcher</button>
           <button id="researcher-cancel" type="button">Cancel</button>
         </div>
       </form>
     </div>
 
     <div id="interaction-form" class="editor-form">
-      <h2>Add interaction</h2>
+      <h2 id="interaction-form-title">Add interaction</h2>
       <p id="ix-engagement-bound" class="muted">Engagement is already selected.</p>
       <div id="ix-errors" class="form-errors" hidden></div>
       <form id="ix-form-el">
@@ -496,13 +554,14 @@
           <p id="ix-interaction-id-hint" class="hint">Generated from existing IDs. Not the way this record is found.</p>
         </div>
         <input id="ix-engagement-id" type="hidden">
-        <div class="field picker">
+        <div class="field picker" id="ix-researcher-picker">
           <label for="ix-researcher-search">Researcher</label>
           <input id="ix-researcher-search" type="search" placeholder="Search name, email, ID, or organization" autocomplete="off">
           <ul id="ix-researcher-results" class="picker-results"></ul>
           <p id="ix-researcher-selected" class="hint">None selected.</p>
           <input id="ix-researcher-id" type="hidden">
         </div>
+        <p id="ix-researcher-locked" class="hint" hidden></p>
         <div class="field">
           <span class="label" id="ix-project-label">Projects</span>
           <div id="ix-project-options" class="checkboxes" role="group" aria-labelledby="ix-project-label"></div>
@@ -536,7 +595,8 @@
           <p class="hint">Optional.</p>
         </div>
         <div class="button-row">
-          <button type="submit">Add to workbook</button>
+          <button id="ix-submit" type="submit">Add to workbook</button>
+          <button id="ix-delete" type="button" hidden>Delete interaction</button>
           <button id="ix-cancel" type="button">Cancel</button>
         </div>
       </form>
@@ -667,8 +727,34 @@
       </form>
     </div>
 
+    <div id="engagement-edit-form" class="editor-form">
+      <h2>Edit engagement</h2>
+      <div id="ee-errors" class="form-errors" hidden></div>
+      <form id="ee-form-el">
+        <div class="field">
+          <label for="ee-engagement-id">Engagement ID</label>
+          <input id="ee-engagement-id" type="text" readonly>
+          <p class="hint">IDs stay the same so existing relationships remain valid.</p>
+        </div>
+        <div class="field">
+          <label for="ee-title">Title</label>
+          <input id="ee-title" type="text" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="ee-status">Engagement status</label>
+          <select id="ee-status" required></select>
+          <p class="hint">Change status when the engagement should stay in the workbook as history.</p>
+        </div>
+        <div class="button-row">
+          <button type="submit">Save changes</button>
+          <button id="ee-delete" type="button">Delete engagement</button>
+          <button id="ee-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
+
     <div id="contribution-form" class="editor-form">
-      <h2>Add contribution</h2>
+      <h2 id="contribution-form-title">Add contribution</h2>
       <div id="co-errors" class="form-errors" hidden></div>
       <form id="co-form-el">
         <div class="field">
@@ -696,7 +782,8 @@
           <select id="co-content-type" required></select>
         </div>
         <div class="button-row">
-          <button type="submit">Add to workbook</button>
+          <button id="co-submit" type="submit">Add to workbook</button>
+          <button id="co-delete" type="button" hidden>Delete contribution</button>
           <button id="co-cancel" type="button">Cancel</button>
         </div>
       </form>
@@ -705,7 +792,7 @@
     <div id="pending-panel">
       <h2>Pending changes</h2>
       <div id="pending-list"></div>
-      <p class="muted">Export never overwrites the original file. After export, this page uses the exported copy as the working workbook.</p>
+      <p class="muted">Export never overwrites the original file. After export, this page uses the exported copy as the working workbook. Pending adds can be removed here. Edits, deletes, and list changes stay until export.</p>
     </div>
   </div>
   </div>
@@ -1099,8 +1186,13 @@
         review.engagement_duration_days + " " + dayLabel;
     }
 
+    function isPendingAdd(item) {
+      return !item || !item.action || item.action === "add";
+    }
+
     function isPendingRecord(sheet, recordId) {
-      return !!findPendingRecord(sheet, recordId);
+      var item = findPendingRecord(sheet, recordId);
+      return !!(item && isPendingAdd(item));
     }
 
     function findPendingRecord(sheet, recordId) {
@@ -1341,8 +1433,11 @@
       pending: [],
       view: "summaries",
       currentEngagementId: "",
+      currentResearcherId: "",
       summaryFilter: "",
-      returnView: "summaries"
+      researcherFilter: "",
+      returnView: "summaries",
+      editing: null
     };
 
     function firstListValue(listName) {
@@ -1593,10 +1688,13 @@
       workspace.classList.remove(
         "show-summaries",
         "show-review",
+        "show-researchers",
+        "show-lists",
         "show-researcher",
         "show-interaction",
         "show-bulk",
         "show-engagement",
+        "show-engagement-edit",
         "show-contribution"
       );
       state.view = view || "summaries";
@@ -1777,6 +1875,7 @@
         "<div class=\"button-row\">" +
         "<button id=\"review-add-interaction\" type=\"button\">" + escapeHtml(addLabel) + "</button>" +
         "<button id=\"review-bulk-interaction\" type=\"button\">Bulk interaction</button>" +
+        "<button id=\"review-edit-engagement\" type=\"button\">Edit engagement</button>" +
         "</div></div>";
 
       html = [];
@@ -1791,7 +1890,9 @@
         for (i = 0; i < review.participants.length; i += 1) {
           participant = review.participants[i];
           html.push(
-            "<tr><td>" + escapeHtml(participant.researcher_name || "—") +
+            "<tr class=\"researcher-row\" data-researcher-id=\"" +
+            escapeHtml(participant.researcher_id) + "\"><td>" +
+            escapeHtml(participant.researcher_name || "—") +
             "</td><td>" + escapeHtml(participant.researcher_email || "—") +
             "</td><td>" + escapeHtml(participant.role || "—") + "</td></tr>"
           );
@@ -1807,13 +1908,15 @@
           "<div class=\"history-table-container\"><table class=\"history-table\">" +
           "<thead><tr>" +
           "<th>Date</th><th>Participant</th><th>Project</th><th>Direction</th>" +
-          "<th>Channel</th><th>Purpose</th><th>Next Action</th><th>Summary</th>" +
+          "<th>Channel</th><th>Purpose</th><th>Next Action</th><th>Summary</th><th></th>" +
           "</tr></thead><tbody>"
         );
         for (i = 0; i < review.interaction_history.length; i += 1) {
           item = review.interaction_history[i];
           html.push(
-            "<tr><td>" + escapeHtml(item.interaction_date || "—") +
+            "<tr class=\"history-edit-row\" data-interaction-id=\"" +
+            escapeHtml(item.interaction_id) + "\"><td>" +
+            escapeHtml(item.interaction_date || "—") +
             (item.pending ? "<span class=\"pending-mark\">Pending</span>" : "") +
             (item.bulk ? "<span class=\"pending-mark\">Bulk</span>" : "") +
             "</td><td>" + escapeHtml(item.participant || "—") +
@@ -1823,11 +1926,15 @@
             "</td><td>" + escapeHtml(item.interaction_purpose || "—") +
             "</td><td>" + escapeHtml(item.next_action || "—") +
             "</td><td>" + escapeHtml(item.interaction_summary || "—") +
-            "</td></tr>"
+            "</td><td class=\"row-actions\"><button type=\"button\" class=\"add-contribution-btn\" data-interaction-id=\"" +
+            escapeHtml(item.interaction_id) + "\">Add contribution</button></td></tr>"
           );
         }
         html.push("</tbody></table></div>");
       }
+
+      html.push("<h3>Contributions</h3>");
+      html.push(renderContributionRows(review));
 
       session = pendingItemsForEngagement(review.engagement_id);
       html.push("<h3>This session on this engagement</h3>");
@@ -1844,6 +1951,12 @@
       document.getElementById("pending-count").textContent = "Pending: " + state.pending.length;
       renderPending();
       renderSummaries();
+      if (state.view === "researchers") {
+        renderResearchers();
+      }
+      if (state.view === "lists") {
+        renderLists();
+      }
       if (state.currentEngagementId &&
           (state.view === "review" || state.view === "interaction" || state.view === "bulk" || state.view === "contribution")) {
         renderReview();
@@ -1866,7 +1979,9 @@
 
     function returnFromChromeForm() {
       resetEditorForms();
-      if (state.returnView === "review" && state.currentEngagementId) {
+      if (state.returnView === "researchers") {
+        setView("researchers");
+      } else if (state.returnView === "review" && state.currentEngagementId) {
         setView("review");
       } else {
         state.currentEngagementId = state.returnView === "review" ? state.currentEngagementId : "";
@@ -2011,7 +2126,7 @@
         return projects;
       }
       if (!projects.length) {
-        hint.textContent = "This researcher has no projects. Add projects on the researcher in Excel, or add a researcher with projects first.";
+        hint.textContent = "This researcher has no projects. Edit the researcher and add projects first.";
         return projects;
       }
 
@@ -2280,18 +2395,27 @@
           chosen.push(list[i]);
         }
       }
+      for (i = 0; i < selected.length; i += 1) {
+        if (chosen.indexOf(selected[i]) === -1) {
+          chosen.push(selected[i]);
+        }
+      }
       return chosen.join(";");
     }
 
-    function fieldInUse(sheetName, fieldName, value, caseInsensitive) {
+    function fieldInUse(sheetName, fieldName, value, caseInsensitive, exceptIdField, exceptId) {
       var rows = tableRows(state.model, sheetName);
       var i;
       var current;
       var target = caseInsensitive ? String(value).toLowerCase() : normalizeId(value);
+      var skipId = exceptIdField ? normalizeId(exceptId) : "";
       if (isEmpty(value)) {
         return false;
       }
       for (i = 0; i < rows.length; i += 1) {
+        if (skipId && normalizeId(rows[i][exceptIdField]) === skipId) {
+          continue;
+        }
         current = rows[i][fieldName];
         if (isEmpty(current)) {
           continue;
@@ -2321,10 +2445,10 @@
       var found;
 
       if (!trimmed) {
-        return { ok: false, error: "Organization cannot be blank." };
+        return { ok: false, error: "The new " + listName.replace(/_/g, " ") + " cannot be blank." };
       }
       if (values.indexOf(trimmed) !== -1) {
-        return { ok: false, error: "That organization is already on the list." };
+        return { ok: false, error: "That " + listName.replace(/_/g, " ") + " is already on the list." };
       }
       listsTable = state.model.tables.lists;
       if (!listsTable) {
@@ -2430,15 +2554,21 @@
       }
     }
 
-    function fillProjectOptions() {
+    function fillProjectOptions(selected) {
       var container = document.getElementById("project-options");
-      var values = listValues("project");
+      var values = listValues("project").slice();
       var html = [];
       var i;
       var id;
+      var chosen = selected || [];
       container.innerHTML = "";
+      for (i = 0; i < chosen.length; i += 1) {
+        if (values.indexOf(chosen[i]) === -1) {
+          values.push(chosen[i]);
+        }
+      }
       if (!values.length) {
-        container.innerHTML = "<p class=\"muted\">No projects on the Lists sheet. Add them in Excel, then reload.</p>";
+        container.innerHTML = "<p class=\"muted\">No projects on the Lists sheet. Add them on the Lists screen, then return here.</p>";
         return;
       }
       for (i = 0; i < values.length; i += 1) {
@@ -2446,7 +2576,10 @@
         html.push(
           "<label for=\"" + id + "\"><input id=\"" + id +
           "\" type=\"checkbox\" value=\"" + escapeHtml(values[i]) + "\"" +
-          (i === 0 ? " checked" : "") + "> " + escapeHtml(values[i]) + "</label>"
+          ((selected ? chosen.indexOf(values[i]) !== -1 : i === 0) ? " checked" : "") + "> " +
+          escapeHtml(values[i]) +
+          (listValues("project").indexOf(values[i]) === -1 ? " (not on Lists)" : "") +
+          "</label>"
         );
       }
       container.innerHTML = html.join("");
@@ -2461,7 +2594,7 @@
         return;
       }
       box.hidden = false;
-      box.innerHTML = "<strong>Fix these before adding:</strong><ul></ul>";
+      box.innerHTML = "<strong>Fix these before saving:</strong><ul></ul>";
       for (i = 0; i < errors.length; i += 1) {
         box.querySelector("ul").innerHTML += "<li>" + escapeHtml(errors[i]) + "</li>";
       }
@@ -2504,13 +2637,23 @@
 
       if (isEmpty(values.researcher_id)) {
         errors.push("Researcher ID is required.");
-      } else if (fieldInUse("researchers", "researcher_id", values.researcher_id, false)) {
+      } else if (
+        !(state.editing && state.editing.kind === "researcher") &&
+        fieldInUse("researchers", "researcher_id", values.researcher_id, false)
+      ) {
         errors.push("Researcher ID " + values.researcher_id + " is already used.");
       }
 
       if (isEmpty(values.email)) {
         errors.push("Email is required.");
-      } else if (fieldInUse("researchers", "email", values.email, true)) {
+      } else if (fieldInUse(
+        "researchers",
+        "email",
+        values.email,
+        true,
+        state.editing && state.editing.kind === "researcher" ? "researcher_id" : "",
+        state.editing && state.editing.kind === "researcher" ? state.editing.id : ""
+      )) {
         errors.push("That email is already used.");
       }
 
@@ -2764,12 +2907,16 @@
           item = g.members[0].item;
           html.push("<tr><td>" + escapeHtml(item.type) + "</td>");
           if (showIds) {
-            html.push("<td>" + escapeHtml(item.recordId) + "</td>");
+            html.push("<td>" + escapeHtml(item.recordId || "—") + "</td>");
           }
           html.push(
             "<td>" + escapeHtml(item.label || item.email || "") +
-            "</td><td><button type=\"button\" class=\"remove-pending\" data-index=\"" +
-            g.firstIndex + "\">Remove</button></td></tr>"
+            "</td><td>" +
+            (isPendingAdd(item)
+              ? "<button type=\"button\" class=\"remove-pending\" data-index=\"" +
+                g.firstIndex + "\">Remove</button>"
+              : "") +
+            "</td></tr>"
           );
         }
       }
@@ -2811,7 +2958,7 @@
       }
 
       if (!state.pending.length) {
-        html.push("<p class=\"muted\">None. Added records stay here until you export.</p>");
+        html.push("<p class=\"muted\">None. Changes stay here until you export.</p>");
       } else {
         html.push(renderPendingGroupsTable(groupPendingEntries(state.pending.map(function (pendingItem, index) {
           return { index: index, item: pendingItem };
@@ -2833,13 +2980,27 @@
       document.getElementById("ix-form-el").reset();
       document.getElementById("bk-form-el").reset();
       document.getElementById("ei-form-el").reset();
+      document.getElementById("ee-form-el").reset();
       document.getElementById("co-form-el").reset();
       document.getElementById("new-org-wrap").hidden = true;
       showFormErrors("researcher-errors", []);
       showFormErrors("ix-errors", []);
       showFormErrors("bk-errors", []);
       showFormErrors("ei-errors", []);
+      showFormErrors("ee-errors", []);
       showFormErrors("co-errors", []);
+      document.getElementById("researcher-form-title").textContent = "Add researcher";
+      document.getElementById("researcher-submit").textContent = "Add to workbook";
+      document.getElementById("researcher-delete").hidden = true;
+      document.getElementById("interaction-form-title").textContent = "Add interaction";
+      document.getElementById("ix-submit").textContent = "Add to workbook";
+      document.getElementById("ix-delete").hidden = true;
+      document.getElementById("ix-researcher-picker").hidden = false;
+      document.getElementById("ix-researcher-locked").hidden = true;
+      document.getElementById("contribution-form-title").textContent = "Add contribution";
+      document.getElementById("co-submit").textContent = "Add to workbook";
+      document.getElementById("co-delete").hidden = true;
+      state.editing = null;
       clearPicker("ix-researcher");
       clearPicker("ei-researcher");
       document.getElementById("ix-engagement-id").value = "";
@@ -2869,28 +3030,11 @@
         return;
       }
 
-      state.returnView = state.currentEngagementId ? "review" : "summaries";
+      state.returnView = state.view === "researchers"
+        ? "researchers"
+        : (state.currentEngagementId ? "review" : "summaries");
       resetEditorForms();
-      fillProjectOptions();
-      fillSelect(
-        document.getElementById("researcher-status"),
-        listValues("researcher_status"),
-        { selected: firstListValue("researcher_status") }
-      );
-      fillSelect(
-        document.getElementById("researcher-role"),
-        listValues("role"),
-        { emptyLabel: "(none)" }
-      );
-      fillSelect(
-        document.getElementById("researcher-org"),
-        listValues("organization"),
-        {
-          emptyLabel: "(none)",
-          extraValue: NEW_ORG_VALUE,
-          extraLabel: "Add a new organization…"
-        }
-      );
+      fillResearcherFormLists();
       setIdField("researcher-id", "researcher-id-hint", nextIdProposal("researchers", "researcher_id"));
       document.getElementById("researcher-date").value = todayYmd();
       setView("researcher");
@@ -3032,6 +3176,9 @@
 
     function refreshOpenFormIds() {
       var workspace = document.getElementById("workspace");
+      if (state.editing) {
+        return;
+      }
       if (workspace.classList.contains("show-researcher") && document.getElementById("researcher-id").readOnly) {
         setIdField("researcher-id", "researcher-id-hint", nextIdProposal("researchers", "researcher_id"));
       }
@@ -3068,8 +3215,11 @@
       state.pending = [];
       state.view = "summaries";
       state.currentEngagementId = "";
+      state.currentResearcherId = "";
       state.summaryFilter = "";
+      state.researcherFilter = "";
       state.returnView = "summaries";
+      state.editing = null;
       renderPending();
     }
 
@@ -3118,6 +3268,22 @@
         showFormErrors("researcher-errors", errors);
         return;
       }
+      if (state.editing && state.editing.kind === "researcher") {
+        result = saveResearcherEdit(values);
+        if (result.cancelled) {
+          return;
+        }
+        if (!result.ok) {
+          showFormErrors("researcher-errors", [result.error]);
+          return;
+        }
+        returnFromChromeForm();
+        showStatus(
+          "Saved researcher " + result.record.researcher_id +
+          ". Export a versioned workbook when you are ready."
+        );
+        return;
+      }
       result = addResearcherRecord(values);
       if (result.cancelled) {
         return;
@@ -3158,7 +3324,10 @@
 
       if (isEmpty(values.interaction_id)) {
         errors.push("Interaction ID is required.");
-      } else if (fieldInUse("interactions", "interaction_id", values.interaction_id, false)) {
+      } else if (
+        !(state.editing && state.editing.kind === "interaction") &&
+        fieldInUse("interactions", "interaction_id", values.interaction_id, false)
+      ) {
         errors.push("Interaction ID " + values.interaction_id + " is already used.");
       }
 
@@ -3180,7 +3349,7 @@
           researcherProjects = parseProjects(researcher.project);
           interactionProjects = parseProjects(values.project);
           if (!researcherProjects.length) {
-            errors.push("This researcher has no projects. Add projects on the researcher in Excel, or add a researcher with projects first.");
+            errors.push("This researcher has no projects. Edit the researcher and add projects first.");
           } else if (!interactionProjects.length) {
             errors.push(researcherProjects.length > 1
               ? "Choose at least one project for this interaction."
@@ -3243,9 +3412,23 @@
       var researcher;
       event.preventDefault();
       values = readInteractionFields("ix");
+      if (state.editing && state.editing.kind === "interaction") {
+        values.interaction_id = state.editing.id;
+        values.researcher_id = pickerId("ix-researcher");
+      }
       errors = validateInteraction(values);
       if (errors.length) {
         showFormErrors("ix-errors", errors);
+        return;
+      }
+      if (state.editing && state.editing.kind === "interaction") {
+        result = saveInteractionEdit(values);
+        if (!result.ok) {
+          showFormErrors("ix-errors", [result.error]);
+          return;
+        }
+        showReviewView(values.engagement_id);
+        showStatus("Saved the interaction. Export a versioned workbook when you are ready.");
         return;
       }
       result = addInteractionRecord(values);
@@ -3515,7 +3698,10 @@
       var interaction;
       if (isEmpty(values.contribution_id)) {
         errors.push("Contribution ID is required.");
-      } else if (fieldInUse("contributions", "contribution_id", values.contribution_id, false)) {
+      } else if (
+        !(state.editing && state.editing.kind === "contribution") &&
+        fieldInUse("contributions", "contribution_id", values.contribution_id, false)
+      ) {
         errors.push("Contribution ID " + values.contribution_id + " is already used.");
       }
       if (isEmpty(values.source_interaction_id)) {
@@ -3561,6 +3747,36 @@
       return { ok: true, record: row };
     }
 
+    function submitEngagementEditForm(event) {
+      var values;
+      var errors;
+      var result;
+      event.preventDefault();
+      values = {
+        engagement_id: document.getElementById("ee-engagement-id").value.trim(),
+        title: document.getElementById("ee-title").value.trim(),
+        engagement_status: document.getElementById("ee-status").value
+      };
+      errors = [];
+      if (isEmpty(values.title)) {
+        errors.push("Title is required.");
+      }
+      if (isEmpty(values.engagement_status) || listValues("engagement_status").indexOf(values.engagement_status) === -1) {
+        errors.push("Engagement status must be a value from the Lists sheet.");
+      }
+      if (errors.length) {
+        showFormErrors("ee-errors", errors);
+        return;
+      }
+      result = saveEngagementEdit(values);
+      if (!result.ok) {
+        showFormErrors("ee-errors", [result.error]);
+        return;
+      }
+      showReviewView(result.record.engagement_id);
+      showStatus("Saved the engagement. Export a versioned workbook when you are ready.");
+    }
+
     function submitContributionForm(event) {
       var values;
       var errors;
@@ -3573,9 +3789,22 @@
         date_received: document.getElementById("co-date").value,
         content_type: document.getElementById("co-content-type").value
       };
+      if (state.editing && state.editing.kind === "contribution") {
+        values.contribution_id = state.editing.id;
+      }
       errors = validateContribution(values);
       if (errors.length) {
         showFormErrors("co-errors", errors);
+        return;
+      }
+      if (state.editing && state.editing.kind === "contribution") {
+        result = saveContributionEdit(values);
+        if (!result.ok) {
+          showFormErrors("co-errors", [result.error]);
+          return;
+        }
+        showReviewView(state.currentEngagementId);
+        showStatus("Saved the contribution. Export a versioned workbook when you are ready.");
         return;
       }
       result = addContributionRecord(values);
@@ -3597,6 +3826,1034 @@
     }
 
     /* ==================================================
+       MANAGE
+       ================================================== */
+
+    var LIST_FIELD_MAP = {
+      project: [
+        { sheet: "researchers", field: "project", multi: true },
+        { sheet: "interactions", field: "project", multi: true }
+      ],
+      role: [{ sheet: "researchers", field: "role" }],
+      organization: [{ sheet: "researchers", field: "organization" }],
+      researcher_status: [{ sheet: "researchers", field: "researcher_status" }],
+      engagement_status: [{ sheet: "engagements", field: "engagement_status" }],
+      interaction_channel: [{ sheet: "interactions", field: "interaction_channel" }],
+      engagement_direction: [{ sheet: "interactions", field: "engagement_direction" }],
+      interaction_purpose: [{ sheet: "interactions", field: "interaction_purpose" }],
+      content_type: [{ sheet: "contributions", field: "content_type" }]
+    };
+
+    function recordPendingChange(item) {
+      var i;
+      if (item.action === "edit") {
+        for (i = 0; i < state.pending.length; i += 1) {
+          if (
+            state.pending[i].action === "edit" &&
+            state.pending[i].sheet === item.sheet &&
+            normalizeId(state.pending[i].recordId) === normalizeId(item.recordId)
+          ) {
+            state.pending[i] = item;
+            return;
+          }
+          if (
+            isPendingAdd(state.pending[i]) &&
+            state.pending[i].sheet === item.sheet &&
+            normalizeId(state.pending[i].recordId) === normalizeId(item.recordId)
+          ) {
+            state.pending[i].label = item.label;
+            return;
+          }
+        }
+      }
+      state.pending.push(item);
+    }
+
+    function updateRowOnSheet(xlsxWorkbook, sheetName, headers, rowObject, excelRow) {
+      var sheet = xlsxWorkbook.Sheets[sheetName];
+      var range;
+      var col;
+      var header;
+      var addr;
+      var value;
+      var rowIndex = excelRow - 1;
+
+      if (!sheet) {
+        throw new Error("Missing sheet: " + sheetName);
+      }
+
+      range = sheet["!ref"]
+        ? XLSX.utils.decode_range(sheet["!ref"])
+        : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
+
+      for (col = 0; col < headers.length; col += 1) {
+        header = headers[col];
+        value = rowObject[header];
+        addr = XLSX.utils.encode_cell({ r: rowIndex, c: col });
+        if (isEmpty(value) && value !== 0) {
+          delete sheet[addr];
+        } else {
+          sheet[addr] = cellForField(header, value);
+        }
+        if (col > range.e.c) {
+          range.e.c = col;
+        }
+      }
+
+      if (rowIndex > range.e.r) {
+        range.e.r = rowIndex;
+      }
+      sheet["!ref"] = XLSX.utils.encode_range(range);
+    }
+
+    function shiftSheetRowsUp(xlsxWorkbook, sheetName, excelRow) {
+      var sheet = xlsxWorkbook.Sheets[sheetName];
+      var range;
+      var rowIndex;
+      var col;
+      var fromAddr;
+      var toAddr;
+      if (!sheet || !sheet["!ref"]) {
+        return;
+      }
+      range = XLSX.utils.decode_range(sheet["!ref"]);
+      rowIndex = excelRow - 1;
+      for (; rowIndex < range.e.r; rowIndex += 1) {
+        for (col = range.s.c; col <= range.e.c; col += 1) {
+          fromAddr = XLSX.utils.encode_cell({ r: rowIndex + 1, c: col });
+          toAddr = XLSX.utils.encode_cell({ r: rowIndex, c: col });
+          if (sheet[fromAddr]) {
+            sheet[toAddr] = sheet[fromAddr];
+          } else {
+            delete sheet[toAddr];
+          }
+        }
+      }
+      for (col = range.s.c; col <= range.e.c; col += 1) {
+        delete sheet[XLSX.utils.encode_cell({ r: range.e.r, c: col })];
+      }
+      if (range.e.r > range.s.r) {
+        range.e.r -= 1;
+        sheet["!ref"] = XLSX.utils.encode_range(range);
+      }
+    }
+
+    function shiftTrackedRows(sheetName, deletedExcelRow) {
+      var table = state.model.tables[sheetName];
+      var i;
+      if (table) {
+        for (i = 0; i < table.rows.length; i += 1) {
+          if (table.rows[i]._excelRow > deletedExcelRow) {
+            table.rows[i]._excelRow -= 1;
+          }
+        }
+      }
+      for (i = 0; i < state.pending.length; i += 1) {
+        if (state.pending[i].sheet === sheetName && state.pending[i].excelRow > deletedExcelRow) {
+          state.pending[i].excelRow -= 1;
+        }
+      }
+    }
+
+    function removeRecordRow(sheetName, excelRow) {
+      var table = state.model.tables[sheetName];
+      var i;
+      shiftSheetRowsUp(state.model.xlsxWorkbook, sheetName, excelRow);
+      if (table) {
+        for (i = table.rows.length - 1; i >= 0; i -= 1) {
+          if (table.rows[i]._excelRow === excelRow) {
+            table.rows.splice(i, 1);
+          }
+        }
+      }
+      shiftTrackedRows(sheetName, excelRow);
+    }
+
+    function countFieldEquals(sheetName, fieldName, value) {
+      var rows = tableRows(state.model, sheetName);
+      var target = normalizeId(value);
+      var count = 0;
+      var i;
+      for (i = 0; i < rows.length; i += 1) {
+        if (normalizeId(rows[i][fieldName]) === target) {
+          count += 1;
+        }
+      }
+      return count;
+    }
+
+    function researcherDependents(researcherId) {
+      return {
+        interactions: countFieldEquals("interactions", "researcher_id", researcherId),
+        contributions: countFieldEquals("contributions", "researcher_id", researcherId)
+      };
+    }
+
+    function engagementDependents(engagementId) {
+      return countFieldEquals("interactions", "engagement_id", engagementId);
+    }
+
+    function interactionDependents(interactionId) {
+      return countFieldEquals("contributions", "source_interaction_id", interactionId);
+    }
+
+    function projectsUsedByResearcherInteractions(researcherId) {
+      var rows = tableRows(state.model, "interactions");
+      var used = [];
+      var i;
+      var parts;
+      var j;
+      var target = normalizeId(researcherId);
+      for (i = 0; i < rows.length; i += 1) {
+        if (normalizeId(rows[i].researcher_id) !== target) {
+          continue;
+        }
+        parts = parseProjects(rows[i].project);
+        for (j = 0; j < parts.length; j += 1) {
+          if (used.indexOf(parts[j]) === -1) {
+            used.push(parts[j]);
+          }
+        }
+      }
+      return used;
+    }
+
+    function listUsageCount(listName, value) {
+      var targets = LIST_FIELD_MAP[listName] || [];
+      var count = 0;
+      var t;
+      var rows;
+      var i;
+      var cell;
+      if (!targets.length && state.model) {
+        ["researchers", "engagements", "interactions", "contributions"].forEach(function (sheetName) {
+          var table = state.model.tables[sheetName];
+          if (table && table.headers.indexOf(listName) !== -1) {
+            targets.push({ sheet: sheetName, field: listName, multi: listName === "project" });
+          }
+        });
+      }
+      for (t = 0; t < targets.length; t += 1) {
+        rows = tableRows(state.model, targets[t].sheet);
+        for (i = 0; i < rows.length; i += 1) {
+          cell = rows[i][targets[t].field];
+          if (targets[t].multi) {
+            if (parseProjects(cell).indexOf(value) !== -1) {
+              count += 1;
+            }
+          } else if (String(cell || "") === value) {
+            count += 1;
+          }
+        }
+      }
+      return count;
+    }
+
+    function replaceListToken(cellValue, oldValue, newValue, multi) {
+      var parts;
+      var i;
+      var changed = false;
+      if (multi) {
+        parts = parseProjects(cellValue);
+        for (i = 0; i < parts.length; i += 1) {
+          if (parts[i] === oldValue) {
+            parts[i] = newValue;
+            changed = true;
+          }
+        }
+        return changed ? parts.join(";") : cellValue;
+      }
+      return String(cellValue || "") === oldValue ? newValue : cellValue;
+    }
+
+    function findListCell(listName, value) {
+      var listsTable = state.model.tables.lists;
+      var sheet = state.model.xlsxWorkbook.Sheets.lists;
+      var col;
+      var range;
+      var r;
+      var addr;
+      var cellValue;
+      if (!listsTable || !sheet) {
+        return null;
+      }
+      col = listsTable.headers.indexOf(listName);
+      if (col === -1) {
+        return null;
+      }
+      range = sheet["!ref"]
+        ? XLSX.utils.decode_range(sheet["!ref"])
+        : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
+      for (r = range.s.r + 1; r <= range.e.r; r += 1) {
+        addr = XLSX.utils.encode_cell({ r: r, c: col });
+        cellValue = sheet[addr] ? String(sheet[addr].v).trim() : "";
+        if (cellValue === value) {
+          return { col: col, rowIndex: r, excelRow: r + 1 };
+        }
+      }
+      return null;
+    }
+
+    function refreshListsModel() {
+      if (state.model.tables.lists) {
+        state.model.tables.lists = readSheet(state.model.xlsxWorkbook, "lists");
+        state.model.lists = loadLists(state.model.tables.lists);
+      }
+    }
+
+    function contributionsForReview(review) {
+      var rows = tableRows(state.model, "contributions");
+      var ids = {};
+      var items = [];
+      var i;
+      var researcher;
+      for (i = 0; i < review.interaction_history.length; i += 1) {
+        ids[review.interaction_history[i].interaction_id] = true;
+      }
+      for (i = 0; i < rows.length; i += 1) {
+        if (!ids[normalizeId(rows[i].source_interaction_id)]) {
+          continue;
+        }
+        researcher = findRow("researchers", "researcher_id", rows[i].researcher_id);
+        items.push({
+          contribution_id: normalizeId(rows[i].contribution_id),
+          researcher_id: normalizeId(rows[i].researcher_id),
+          source_interaction_id: normalizeId(rows[i].source_interaction_id),
+          date_received: displayText(rows[i].date_received),
+          content_type: displayText(rows[i].content_type),
+          researcher_name: researcher ? displayText(researcher.researcher_name) : "",
+          pending: isPendingRecord("contributions", rows[i].contribution_id)
+        });
+      }
+      return items;
+    }
+
+    function renderContributionRows(review) {
+      var items = contributionsForReview(review);
+      var html = [];
+      var i;
+      var item;
+      if (!items.length) {
+        return "<p class=\"muted\">No contributions yet. Use Add contribution on an interaction row.</p>";
+      }
+      html.push(
+        "<div class=\"history-table-container\"><table class=\"contribution-table\">" +
+        "<thead><tr><th>Date received</th><th>Content type</th><th>Researcher</th><th>Source interaction</th></tr></thead><tbody>"
+      );
+      for (i = 0; i < items.length; i += 1) {
+        item = items[i];
+        html.push(
+          "<tr class=\"contribution-edit-row\" data-contribution-id=\"" +
+          escapeHtml(item.contribution_id) + "\"><td>" +
+          escapeHtml(item.date_received || "—") +
+          (item.pending ? "<span class=\"pending-mark\">Pending</span>" : "") +
+          "</td><td>" + escapeHtml(item.content_type || "—") +
+          "</td><td>" + escapeHtml(item.researcher_name || item.researcher_id || "—") +
+          "</td><td>" + escapeHtml(item.source_interaction_id || "—") +
+          "</td></tr>"
+        );
+      }
+      html.push("</tbody></table></div>");
+      return html.join("");
+    }
+
+    function renderResearchers() {
+      var container = document.getElementById("researchers-table");
+      var countEl = document.getElementById("researcher-count");
+      var filterInput = document.getElementById("researcher-filter");
+      var rows = tableRows(state.model, "researchers");
+      var needle;
+      var filtered = [];
+      var html = [];
+      var i;
+      var row;
+      var search;
+
+      if (!state.model) {
+        container.innerHTML = "";
+        countEl.textContent = "";
+        return;
+      }
+      if (filterInput.value !== state.researcherFilter) {
+        filterInput.value = state.researcherFilter;
+      }
+      needle = String(state.researcherFilter || "").trim().toLowerCase();
+      for (i = 0; i < rows.length; i += 1) {
+        row = rows[i];
+        search = [
+          row.researcher_id,
+          row.researcher_name,
+          row.email,
+          row.organization,
+          row.project,
+          row.role,
+          row.researcher_status
+        ].join(" ").toLowerCase();
+        if (!needle || search.indexOf(needle) !== -1) {
+          filtered.push(row);
+        }
+      }
+      if (!rows.length) {
+        countEl.textContent = "";
+        container.innerHTML = "<p class=\"muted\">No researchers in this workbook.</p>";
+        return;
+      }
+      countEl.textContent = needle
+        ? "Showing " + filtered.length + " of " + rows.length + " researchers"
+        : rows.length + (rows.length === 1 ? " researcher" : " researchers");
+      if (!filtered.length) {
+        container.innerHTML = "<p class=\"muted\">No researchers match that filter.</p>";
+        return;
+      }
+      html.push(
+        "<table><thead><tr>" +
+        "<th>Name</th><th>Email</th><th>ID</th><th>Projects</th><th>Status</th><th>Organization</th>" +
+        "</tr></thead><tbody>"
+      );
+      for (i = 0; i < filtered.length; i += 1) {
+        row = filtered[i];
+        html.push(
+          "<tr class=\"researcher-row\" data-researcher-id=\"" +
+          escapeHtml(normalizeId(row.researcher_id)) + "\"><td>" +
+          escapeHtml(row.researcher_name || "—") +
+          (isPendingRecord("researchers", row.researcher_id) ? "<span class=\"pending-mark\">Pending</span>" : "") +
+          "</td><td>" + escapeHtml(row.email || "—") +
+          "</td><td>" + escapeHtml(normalizeId(row.researcher_id)) +
+          "</td><td>" + escapeHtml(parseProjects(row.project).join(", ") || "—") +
+          "</td><td>" + escapeHtml(row.researcher_status || "—") +
+          "</td><td>" + escapeHtml(row.organization || "—") +
+          "</td></tr>"
+        );
+      }
+      html.push("</tbody></table>");
+      container.innerHTML = html.join("");
+    }
+
+    function listColumnNames() {
+      var headers = state.model && state.model.tables.lists ? state.model.tables.lists.headers : [];
+      return headers.filter(function (name) {
+        return name && name !== "researcher_name";
+      });
+    }
+
+    function renderLists() {
+      var container = document.getElementById("lists-body");
+      var names = listColumnNames();
+      var html = [];
+      var i;
+      var j;
+      var name;
+      var values;
+      var usage;
+      if (!state.model || !state.model.tables.lists) {
+        container.innerHTML = "<p class=\"muted\">The lists sheet is missing.</p>";
+        return;
+      }
+      if (!names.length) {
+        container.innerHTML = "<p class=\"muted\">No list columns found.</p>";
+        return;
+      }
+      for (i = 0; i < names.length; i += 1) {
+        name = names[i];
+        values = listValues(name);
+        html.push("<section class=\"list-block\" data-list-name=\"" + escapeHtml(name) + "\">");
+        html.push("<h3>" + escapeHtml(name.replace(/_/g, " ")) + "</h3>");
+        if (!values.length) {
+          html.push("<p class=\"muted\">No values yet.</p>");
+        } else {
+          html.push("<table><thead><tr><th>Value</th><th>Used by</th><th></th></tr></thead><tbody>");
+          for (j = 0; j < values.length; j += 1) {
+            usage = listUsageCount(name, values[j]);
+            html.push(
+              "<tr><td>" + escapeHtml(values[j]) +
+              "</td><td>" + usage + (usage === 1 ? " record" : " records") +
+              "</td><td class=\"row-actions\">" +
+              "<button type=\"button\" class=\"rename-list-value\" data-list-name=\"" +
+              escapeHtml(name) + "\" data-list-value=\"" + escapeHtml(values[j]) + "\">Rename</button>" +
+              "<button type=\"button\" class=\"delete-list-value\" data-list-name=\"" +
+              escapeHtml(name) + "\" data-list-value=\"" + escapeHtml(values[j]) + "\">Delete</button>" +
+              "</td></tr>"
+            );
+          }
+          html.push("</tbody></table>");
+        }
+        html.push(
+          "<div class=\"list-add-row\">" +
+          "<input type=\"text\" class=\"new-list-value\" data-list-name=\"" + escapeHtml(name) +
+          "\" placeholder=\"New value\" autocomplete=\"off\">" +
+          "<button type=\"button\" class=\"add-list-value\" data-list-name=\"" + escapeHtml(name) +
+          "\">Add value</button></div></section>"
+        );
+      }
+      container.innerHTML = html.join("");
+    }
+
+    function showResearchersView() {
+      resetEditorForms();
+      state.currentEngagementId = "";
+      setView("researchers");
+      renderWorkspace();
+    }
+
+    function showListsView() {
+      resetEditorForms();
+      state.currentEngagementId = "";
+      setView("lists");
+      renderWorkspace();
+    }
+
+    function fillResearcherFormLists(selectedProjects, selectedStatus, selectedRole, selectedOrg) {
+      fillProjectOptions(selectedProjects);
+      fillSelect(
+        document.getElementById("researcher-status"),
+        listValues("researcher_status"),
+        { selected: selectedStatus || firstListValue("researcher_status") }
+      );
+      fillSelect(
+        document.getElementById("researcher-role"),
+        listValues("role"),
+        { emptyLabel: "(none)", selected: selectedRole || "" }
+      );
+      fillSelect(
+        document.getElementById("researcher-org"),
+        listValues("organization"),
+        {
+          emptyLabel: "(none)",
+          extraValue: NEW_ORG_VALUE,
+          extraLabel: "Add a new organization…",
+          selected: selectedOrg || ""
+        }
+      );
+    }
+
+    function openResearcherEdit(researcherId) {
+      var row = findRow("researchers", "researcher_id", researcherId);
+      if (!row) {
+        showStatus("That researcher is not in the workbook.", true);
+        return;
+      }
+      state.returnView = state.view === "researchers" ? "researchers" : (state.currentEngagementId ? "review" : "summaries");
+      state.currentResearcherId = normalizeId(row.researcher_id);
+      resetEditorForms();
+      state.editing = { kind: "researcher", id: state.currentResearcherId };
+      document.getElementById("researcher-form-title").textContent = "Edit researcher";
+      document.getElementById("researcher-submit").textContent = "Save changes";
+      document.getElementById("researcher-delete").hidden = false;
+      document.getElementById("researcher-id").value = state.currentResearcherId;
+      document.getElementById("researcher-id").readOnly = true;
+      document.getElementById("researcher-id-hint").textContent = "IDs stay the same so existing relationships remain valid.";
+      document.getElementById("researcher-email").value = row.email || "";
+      document.getElementById("researcher-name").value = row.researcher_name || "";
+      document.getElementById("researcher-date").value = isValidYmd(row.date_added) ? row.date_added : "";
+      fillResearcherFormLists(
+        parseProjects(row.project),
+        row.researcher_status,
+        row.role,
+        row.organization
+      );
+      setView("researcher");
+      document.getElementById("researcher-email").focus();
+    }
+
+    function openEngagementEdit() {
+      var row = findRow("engagements", "engagement_id", state.currentEngagementId);
+      if (!row) {
+        showStatus("That engagement is not in the workbook.", true);
+        return;
+      }
+      resetEditorForms();
+      state.editing = { kind: "engagement", id: normalizeId(row.engagement_id) };
+      document.getElementById("ee-engagement-id").value = state.editing.id;
+      document.getElementById("ee-title").value = row.title || "";
+      fillSelect(
+        document.getElementById("ee-status"),
+        listValues("engagement_status"),
+        { selected: row.engagement_status || firstListValue("engagement_status") }
+      );
+      setView("engagement-edit");
+      document.getElementById("ee-title").focus();
+    }
+
+    function fillInteractionProjectOptionsSelected(prefix, researcherId, selected) {
+      var projects = fillInteractionProjectOptions(prefix, researcherId);
+      var boxes;
+      var i;
+      if (!selected || !selected.length || projects.length <= 1) {
+        return projects;
+      }
+      boxes = document.querySelectorAll("#" + prefix + "-project-options input[type=\"checkbox\"]");
+      for (i = 0; i < boxes.length; i += 1) {
+        boxes[i].checked = selected.indexOf(boxes[i].value) !== -1;
+      }
+      return projects;
+    }
+
+    function openInteractionEdit(interactionId) {
+      var row = findRow("interactions", "interaction_id", interactionId);
+      var researcher;
+      if (!row) {
+        showStatus("That interaction is not in the workbook.", true);
+        return;
+      }
+      resetEditorForms();
+      state.editing = { kind: "interaction", id: normalizeId(row.interaction_id) };
+      document.getElementById("interaction-form-title").textContent = "Edit interaction";
+      document.getElementById("ix-submit").textContent = "Save changes";
+      document.getElementById("ix-delete").hidden = false;
+      document.getElementById("ix-interaction-id").value = state.editing.id;
+      document.getElementById("ix-interaction-id").readOnly = true;
+      document.getElementById("ix-interaction-id-hint").textContent = "IDs stay the same so existing relationships remain valid.";
+      document.getElementById("ix-engagement-id").value = normalizeId(row.engagement_id);
+      document.getElementById("ix-engagement-bound").textContent = "Engagement is already selected. It cannot be changed here.";
+      researcher = findRow("researchers", "researcher_id", row.researcher_id);
+      setPickerSelection("ix-researcher", normalizeId(row.researcher_id), researcher ? researcherLabel(researcher) : normalizeId(row.researcher_id));
+      document.getElementById("ix-researcher-picker").hidden = true;
+      document.getElementById("ix-researcher-locked").hidden = false;
+      document.getElementById("ix-researcher-locked").textContent =
+        "Researcher: " + (researcher ? researcherLabel(researcher) : normalizeId(row.researcher_id)) +
+        ". The researcher cannot be changed on an existing interaction.";
+      fillInteractionLists("ix");
+      document.getElementById("ix-channel").value = row.interaction_channel || "";
+      document.getElementById("ix-direction").value = row.engagement_direction || "";
+      document.getElementById("ix-purpose").value = row.interaction_purpose || "";
+      fillInteractionProjectOptionsSelected("ix", row.researcher_id, parseProjects(row.project));
+      document.getElementById("ix-date").value = isValidYmd(row.interaction_date) ? row.interaction_date : "";
+      document.getElementById("ix-summary").value = row.interaction_summary || "";
+      document.getElementById("ix-next").value = row.next_action || "";
+      updateDateWarning("ix-date", "ix-date-warning");
+      setView("interaction");
+      renderReview();
+      document.getElementById("ix-date").focus();
+    }
+
+    function openContributionEdit(contributionId) {
+      var row = findRow("contributions", "contribution_id", contributionId);
+      var interaction;
+      if (!row) {
+        showStatus("That contribution is not in the workbook.", true);
+        return;
+      }
+      interaction = findRow("interactions", "interaction_id", row.source_interaction_id);
+      resetEditorForms();
+      state.editing = { kind: "contribution", id: normalizeId(row.contribution_id) };
+      document.getElementById("contribution-form-title").textContent = "Edit contribution";
+      document.getElementById("co-submit").textContent = "Save changes";
+      document.getElementById("co-delete").hidden = false;
+      document.getElementById("co-contribution-id").value = state.editing.id;
+      document.getElementById("co-contribution-id").readOnly = true;
+      document.getElementById("co-contribution-id-hint").textContent = "IDs stay the same so existing relationships remain valid.";
+      document.getElementById("co-interaction-id").value = normalizeId(row.source_interaction_id);
+      document.getElementById("co-interaction-bound").textContent = interaction
+        ? ("Source interaction " + normalizeId(interaction.interaction_id) + ". This link cannot be changed here.")
+        : ("Source interaction " + normalizeId(row.source_interaction_id));
+      onContributionInteractionChosen(row.source_interaction_id);
+      fillSelect(
+        document.getElementById("co-content-type"),
+        listValues("content_type"),
+        { selected: row.content_type || firstListValue("content_type") }
+      );
+      document.getElementById("co-date").value = isValidYmd(row.date_received) ? row.date_received : "";
+      updateDateWarning("co-date", "co-date-warning");
+      setView("contribution");
+      renderReview();
+      document.getElementById("co-date").focus();
+    }
+
+    function saveResearcherEdit(values) {
+      var row = findRow("researchers", "researcher_id", state.editing.id);
+      var table = state.model.tables.researchers;
+      var used;
+      var i;
+      var organization = values.organization;
+      var orgResult;
+      if (!row || !table) {
+        return { ok: false, error: "That researcher is not in the workbook." };
+      }
+      used = projectsUsedByResearcherInteractions(row.researcher_id);
+      for (i = 0; i < used.length; i += 1) {
+        if (values.projects.indexOf(used[i]) === -1) {
+          return {
+            ok: false,
+            error: "Project " + used[i] + " is still used by this researcher's interactions. Keep that project, or edit those interactions first."
+          };
+        }
+      }
+      if (values.newOrganization) {
+        if (!window.confirm(
+          "Add \"" + String(organization).trim() +
+          "\" to the organization list? It will be available to everyone who uses the exported workbook."
+        )) {
+          return { ok: false, cancelled: true };
+        }
+        orgResult = addGrowableListValue("organization", organization);
+        if (!orgResult.ok) {
+          return orgResult;
+        }
+        organization = orgResult.value;
+        recordPendingChange({
+          action: "list-add",
+          type: "List add",
+          sheet: "lists",
+          recordId: "organization",
+          label: "organization · " + organization
+        });
+      }
+      row.email = values.email;
+      row.researcher_name = values.researcher_name;
+      row.project = joinProjects(values.projects);
+      row.role = values.role || "";
+      row.organization = organization || "";
+      row.date_added = values.date_added;
+      row.researcher_status = values.researcher_status;
+      updateRowOnSheet(state.model.xlsxWorkbook, "researchers", table.headers.slice(), row, row._excelRow);
+      recordPendingChange({
+        action: "edit",
+        type: "Researcher edit",
+        sheet: "researchers",
+        excelRow: row._excelRow,
+        recordId: row.researcher_id,
+        label: row.researcher_name
+      });
+      return { ok: true, record: row };
+    }
+
+    function saveInteractionEdit(values) {
+      var row = findRow("interactions", "interaction_id", state.editing.id);
+      var table = state.model.tables.interactions;
+      if (!row || !table) {
+        return { ok: false, error: "That interaction is not in the workbook." };
+      }
+      values.researcher_id = normalizeId(row.researcher_id);
+      values.engagement_id = normalizeId(row.engagement_id);
+      values.interaction_id = normalizeId(row.interaction_id);
+      row.project = values.project;
+      row.interaction_date = values.interaction_date;
+      row.interaction_channel = values.interaction_channel;
+      row.engagement_direction = values.engagement_direction;
+      row.interaction_purpose = values.interaction_purpose;
+      row.interaction_summary = values.interaction_summary || "";
+      row.next_action = values.next_action || "";
+      updateRowOnSheet(state.model.xlsxWorkbook, "interactions", table.headers.slice(), row, row._excelRow);
+      recordPendingChange({
+        action: "edit",
+        type: "Interaction edit",
+        sheet: "interactions",
+        excelRow: row._excelRow,
+        recordId: row.interaction_id,
+        engagement_id: row.engagement_id,
+        label: (row.interaction_summary ? snippet(row.interaction_summary, 48) : ("Interaction " + row.interaction_id))
+      });
+      return { ok: true, record: row };
+    }
+
+    function saveEngagementEdit(values) {
+      var row = findRow("engagements", "engagement_id", state.editing.id);
+      var table = state.model.tables.engagements;
+      if (!row || !table) {
+        return { ok: false, error: "That engagement is not in the workbook." };
+      }
+      row.title = values.title;
+      row.engagement_status = values.engagement_status;
+      updateRowOnSheet(state.model.xlsxWorkbook, "engagements", table.headers.slice(), row, row._excelRow);
+      recordPendingChange({
+        action: "edit",
+        type: "Engagement edit",
+        sheet: "engagements",
+        excelRow: row._excelRow,
+        recordId: row.engagement_id,
+        engagement_id: row.engagement_id,
+        label: row.title
+      });
+      return { ok: true, record: row };
+    }
+
+    function saveContributionEdit(values) {
+      var row = findRow("contributions", "contribution_id", state.editing.id);
+      var table = state.model.tables.contributions;
+      if (!row || !table) {
+        return { ok: false, error: "That contribution is not in the workbook." };
+      }
+      row.date_received = values.date_received;
+      row.content_type = values.content_type;
+      updateRowOnSheet(state.model.xlsxWorkbook, "contributions", table.headers.slice(), row, row._excelRow);
+      recordPendingChange({
+        action: "edit",
+        type: "Contribution edit",
+        sheet: "contributions",
+        excelRow: row._excelRow,
+        recordId: row.contribution_id,
+        engagement_id: state.currentEngagementId,
+        source_interaction_id: row.source_interaction_id,
+        label: row.content_type
+      });
+      return { ok: true, record: row };
+    }
+
+    function deleteExistingRecord(sheetName, recordId, idField, label) {
+      var row = findRow(sheetName, idField, recordId);
+      var pending = findPendingRecord(sheetName, recordId);
+      var engagementId = state.currentEngagementId;
+      if (!row) {
+        showStatus("That record is not in the workbook.", true);
+        return false;
+      }
+      if (pending && isPendingAdd(pending)) {
+        showStatus("This record has not been exported yet. Remove it from Pending changes.", true);
+        return false;
+      }
+      if (!window.confirm("Delete " + label + "? This cannot be undone except by reloading the original workbook.")) {
+        return false;
+      }
+      removeRecordRow(sheetName, row._excelRow);
+      state.pending = state.pending.filter(function (item) {
+        return !(item.sheet === sheetName && normalizeId(item.recordId) === normalizeId(recordId));
+      });
+      recordPendingChange({
+        action: "delete",
+        type: sheetName.replace(/s$/, "") + " delete",
+        sheet: sheetName,
+        recordId: recordId,
+        engagement_id: engagementId,
+        label: label
+      });
+      return true;
+    }
+
+    function deleteResearcher() {
+      var id = state.editing && state.editing.kind === "researcher" ? state.editing.id : "";
+      var deps = researcherDependents(id);
+      var row = findRow("researchers", "researcher_id", id);
+      if (!row) {
+        return;
+      }
+      if (deps.interactions || deps.contributions) {
+        showFormErrors("researcher-errors", [
+          "This researcher is used by " + deps.interactions + " interaction(s) and " +
+          deps.contributions + " contribution(s). Keep the record and change Status if the history should stay."
+        ]);
+        return;
+      }
+      if (deleteExistingRecord("researchers", id, "researcher_id", row.researcher_name || id)) {
+        if (state.returnView === "researchers") {
+          showResearchersView();
+        } else if (state.currentEngagementId) {
+          showReviewView(state.currentEngagementId);
+        } else {
+          showSummariesView();
+        }
+        showStatus("Deleted the researcher. Export a versioned workbook when you are ready.");
+      }
+    }
+
+    function deleteEngagement() {
+      var id = state.editing && state.editing.kind === "engagement" ? state.editing.id : state.currentEngagementId;
+      var count = engagementDependents(id);
+      var row = findRow("engagements", "engagement_id", id);
+      if (!row) {
+        return;
+      }
+      if (count) {
+        showFormErrors("ee-errors", [
+          "This engagement still has " + count + " interaction(s). Keep the record and change Status if the history should stay."
+        ]);
+        return;
+      }
+      if (deleteExistingRecord("engagements", id, "engagement_id", row.title || id)) {
+        showSummariesView();
+        showStatus("Deleted the engagement. Export a versioned workbook when you are ready.");
+      }
+    }
+
+    function deleteInteraction() {
+      var id = state.editing && state.editing.kind === "interaction" ? state.editing.id : "";
+      var count = interactionDependents(id);
+      if (!id) {
+        return;
+      }
+      if (count) {
+        showFormErrors("ix-errors", [
+          "This interaction is used by " + count + " contribution(s). Delete those contributions first if they were entered by mistake."
+        ]);
+        return;
+      }
+      if (deleteExistingRecord("interactions", id, "interaction_id", "interaction " + id)) {
+        showReviewView(state.currentEngagementId);
+        showStatus("Deleted the interaction. Export a versioned workbook when you are ready.");
+      }
+    }
+
+    function deleteContribution() {
+      var id = state.editing && state.editing.kind === "contribution" ? state.editing.id : "";
+      var row = findRow("contributions", "contribution_id", id);
+      if (!row) {
+        return;
+      }
+      if (deleteExistingRecord("contributions", id, "contribution_id", (row.content_type || "contribution") + " " + id)) {
+        showReviewView(state.currentEngagementId);
+        showStatus("Deleted the contribution. Export a versioned workbook when you are ready.");
+      }
+    }
+
+    function addListValueFromUi(listName, value) {
+      var result = addGrowableListValue(listName, value);
+      if (!result.ok) {
+        showStatus(result.error, true);
+        return;
+      }
+      recordPendingChange({
+        action: "list-add",
+        type: "List add",
+        sheet: "lists",
+        recordId: listName,
+        label: listName + " · " + result.value
+      });
+      renderWorkspace();
+      showStatus("Added " + result.value + " to " + listName.replace(/_/g, " ") + ". Export when you are ready.");
+    }
+
+    function renameListValue(listName, oldValue) {
+      var next = window.prompt("Rename \"" + oldValue + "\" to:", oldValue);
+      var trimmed;
+      var usage;
+      var targets;
+      var t;
+      var rows;
+      var i;
+      var table;
+      var updated;
+      var cell;
+      if (next === null) {
+        return;
+      }
+      trimmed = String(next).trim();
+      if (!trimmed) {
+        showStatus("The new value cannot be blank.", true);
+        return;
+      }
+      if (trimmed === oldValue) {
+        return;
+      }
+      if (listValues(listName).indexOf(trimmed) !== -1) {
+        showStatus("That value is already on the list.", true);
+        return;
+      }
+      usage = listUsageCount(listName, oldValue);
+      if (!window.confirm(
+        "Rename \"" + oldValue + "\" to \"" + trimmed + "\"? " +
+        usage + (usage === 1 ? " record uses" : " records use") +
+        " this value and will be updated."
+      )) {
+        return;
+      }
+      cell = findListCell(listName, oldValue);
+      if (!cell) {
+        showStatus("That list value is no longer on the Lists sheet.", true);
+        return;
+      }
+      state.model.xlsxWorkbook.Sheets.lists[XLSX.utils.encode_cell({ r: cell.rowIndex, c: cell.col })] = {
+        t: "s",
+        v: trimmed
+      };
+      targets = LIST_FIELD_MAP[listName] || [];
+      if (!targets.length) {
+        ["researchers", "engagements", "interactions", "contributions"].forEach(function (sheetName) {
+          var dataTable = state.model.tables[sheetName];
+          if (dataTable && dataTable.headers.indexOf(listName) !== -1) {
+            targets.push({ sheet: sheetName, field: listName, multi: listName === "project" });
+          }
+        });
+      }
+      for (t = 0; t < targets.length; t += 1) {
+        table = state.model.tables[targets[t].sheet];
+        if (!table) {
+          continue;
+        }
+        rows = table.rows;
+        for (i = 0; i < rows.length; i += 1) {
+          updated = replaceListToken(rows[i][targets[t].field], oldValue, trimmed, !!targets[t].multi);
+          if (updated !== rows[i][targets[t].field]) {
+            rows[i][targets[t].field] = updated;
+            updateRowOnSheet(
+              state.model.xlsxWorkbook,
+              targets[t].sheet,
+              table.headers.slice(),
+              rows[i],
+              rows[i]._excelRow
+            );
+          }
+        }
+      }
+      refreshListsModel();
+      recordPendingChange({
+        action: "list-rename",
+        type: "List rename",
+        sheet: "lists",
+        recordId: listName,
+        label: listName + " · " + oldValue + " → " + trimmed + " (" + usage + ")"
+      });
+      renderWorkspace();
+      showStatus("Renamed the list value and updated matching records. Export when you are ready.");
+    }
+
+    function deleteListValue(listName, value) {
+      var usage = listUsageCount(listName, value);
+      var cell;
+      var listsTable;
+      var i;
+      var row;
+      var empty;
+      var header;
+      if (usage) {
+        showStatus(
+          "\"" + value + "\" is used by " + usage +
+          (usage === 1 ? " record" : " records") +
+          ". Rename it or update those records before deleting.",
+          true
+        );
+        return;
+      }
+      if (!window.confirm("Delete unused value \"" + value + "\" from " + listName.replace(/_/g, " ") + "?")) {
+        return;
+      }
+      cell = findListCell(listName, value);
+      if (!cell) {
+        showStatus("That list value is no longer on the Lists sheet.", true);
+        return;
+      }
+      delete state.model.xlsxWorkbook.Sheets.lists[XLSX.utils.encode_cell({ r: cell.rowIndex, c: cell.col })];
+      listsTable = state.model.tables.lists;
+      if (listsTable) {
+        for (i = 0; i < listsTable.rows.length; i += 1) {
+          row = listsTable.rows[i];
+          if (row._excelRow === cell.excelRow) {
+            row[listName] = "";
+            empty = true;
+            for (header = 0; header < listsTable.headers.length; header += 1) {
+              if (!isEmpty(row[listsTable.headers[header]])) {
+                empty = false;
+                break;
+              }
+            }
+            if (empty) {
+              listsTable.rows.splice(i, 1);
+            }
+            break;
+          }
+        }
+      }
+      refreshListsModel();
+      recordPendingChange({
+        action: "list-delete",
+        type: "List delete",
+        sheet: "lists",
+        recordId: listName,
+        label: listName + " · " + value
+      });
+      renderWorkspace();
+      showStatus("Deleted the unused list value. Export when you are ready.");
+    }
+
+    /* ==================================================
        EXPORT
        ================================================== */
 
@@ -3607,7 +4864,7 @@
       var link;
 
       if (!state.model || !state.pending.length) {
-        showStatus("Add a record before exporting.", true);
+        showStatus("Make a change before exporting.", true);
         return;
       }
 
@@ -3630,7 +4887,11 @@
       state.currentFileName = outName;
       state.pending = [];
       setLoadedView(state.currentFileName);
-      if (state.currentEngagementId) {
+      if (state.view === "researchers") {
+        showResearchersView();
+      } else if (state.view === "lists") {
+        showListsView();
+      } else if (state.currentEngagementId) {
         showReviewView(state.currentEngagementId);
       } else {
         showSummariesView();
@@ -3663,6 +4924,52 @@
       });
       document.getElementById("add-researcher-btn").addEventListener("click", openResearcherForm);
       document.getElementById("add-engagement-btn").addEventListener("click", openEngagementForm);
+      document.getElementById("researchers-btn").addEventListener("click", function () {
+        showStatus("");
+        showResearchersView();
+      });
+      document.getElementById("lists-btn").addEventListener("click", function () {
+        showStatus("");
+        showListsView();
+      });
+      document.getElementById("researchers-back").addEventListener("click", function () {
+        showStatus("");
+        showSummariesView();
+      });
+      document.getElementById("lists-back").addEventListener("click", function () {
+        showStatus("");
+        showSummariesView();
+      });
+      document.getElementById("researcher-filter").addEventListener("input", function () {
+        state.researcherFilter = document.getElementById("researcher-filter").value;
+        renderResearchers();
+      });
+      document.getElementById("researchers-table").addEventListener("click", function (event) {
+        var row = event.target.closest("tr.researcher-row");
+        if (!row) {
+          return;
+        }
+        showStatus("");
+        openResearcherEdit(row.getAttribute("data-researcher-id"));
+      });
+      document.getElementById("lists-body").addEventListener("click", function (event) {
+        var addBtn = event.target.closest("button.add-list-value");
+        var renameBtn = event.target.closest("button.rename-list-value");
+        var deleteBtn = event.target.closest("button.delete-list-value");
+        var input;
+        if (addBtn) {
+          input = document.querySelector('.new-list-value[data-list-name="' + addBtn.getAttribute("data-list-name") + '"]');
+          addListValueFromUi(addBtn.getAttribute("data-list-name"), input ? input.value : "");
+          return;
+        }
+        if (renameBtn) {
+          renameListValue(renameBtn.getAttribute("data-list-name"), renameBtn.getAttribute("data-list-value"));
+          return;
+        }
+        if (deleteBtn) {
+          deleteListValue(deleteBtn.getAttribute("data-list-name"), deleteBtn.getAttribute("data-list-value"));
+        }
+      });
       document.getElementById("back-to-summaries").addEventListener("click", function () {
         showStatus("");
         showSummariesView();
@@ -3688,8 +4995,36 @@
           showStatus("");
           openBulkForm();
         }
+        if (event.target.id === "review-edit-engagement") {
+          showStatus("");
+          openEngagementEdit();
+        }
       });
       document.getElementById("review-body").addEventListener("click", function (event) {
+        var contributionBtn = event.target.closest("button.add-contribution-btn");
+        var researcherRow = event.target.closest("tr.researcher-row");
+        var historyRow = event.target.closest("tr.history-edit-row");
+        var contributionRow = event.target.closest("tr.contribution-edit-row");
+        if (contributionBtn) {
+          showStatus("");
+          openContributionForm(contributionBtn.getAttribute("data-interaction-id"));
+          return;
+        }
+        if (researcherRow) {
+          showStatus("");
+          openResearcherEdit(researcherRow.getAttribute("data-researcher-id"));
+          return;
+        }
+        if (historyRow) {
+          showStatus("");
+          openInteractionEdit(historyRow.getAttribute("data-interaction-id"));
+          return;
+        }
+        if (contributionRow) {
+          showStatus("");
+          openContributionEdit(contributionRow.getAttribute("data-contribution-id"));
+          return;
+        }
         if (!handlePendingRemoveClick(event.target)) {
           return;
         }
@@ -3716,14 +5051,23 @@
         showStatus("");
         returnFromChromeForm();
       });
+      document.getElementById("ee-cancel").addEventListener("click", function () {
+        showStatus("");
+        showReviewView(state.currentEngagementId);
+      });
       document.getElementById("co-cancel").addEventListener("click", function () {
         showStatus("");
         showReviewView(state.currentEngagementId);
       });
+      document.getElementById("researcher-delete").addEventListener("click", deleteResearcher);
+      document.getElementById("ix-delete").addEventListener("click", deleteInteraction);
+      document.getElementById("ee-delete").addEventListener("click", deleteEngagement);
+      document.getElementById("co-delete").addEventListener("click", deleteContribution);
       document.getElementById("researcher-form-el").addEventListener("submit", submitResearcherForm);
       document.getElementById("ix-form-el").addEventListener("submit", submitInteractionForm);
       document.getElementById("bk-form-el").addEventListener("submit", submitBulkInteractionForm);
       document.getElementById("ei-form-el").addEventListener("submit", submitEngagementForm);
+      document.getElementById("ee-form-el").addEventListener("submit", submitEngagementEditForm);
       document.getElementById("co-form-el").addEventListener("submit", submitContributionForm);
       document.getElementById("researcher-org").addEventListener("change", function () {
         var isNew = document.getElementById("researcher-org").value === NEW_ORG_VALUE;

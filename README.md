@@ -18,15 +18,15 @@ Each page shows **Last updated: YYYY-MM-DD**. To mark a release, change the `rel
 - `index.html` – toolkit homepage and launcher
 - `dashboard.html` – engagement dashboard
 - `validation.html` – workbook validation
-- `data_entry.html` – data entry and export of a versioned workbook copy
+- `data_entry.html` – data entry, record and list maintenance, and export of a versioned workbook copy
 - `src/` – Python code for validation, reporting, and dashboard generation
 - `data/` – location for the Excel workbook (not tracked in Git)
 - `runs/` – generated reports and run outputs (not tracked in Git)
 
 ## Workflow
 
-1. Maintain researcher data in the Excel workbook.
-2. Create or update records in Data Entry and export a new versioned copy.
+1. Create or update researchers, engagements, interactions, contributions, and list values in Data Entry.
+2. Export a new versioned workbook copy.
 3. Check workbook quality in Validation.
 4. Review results in the Dashboard.
 
@@ -37,6 +37,7 @@ Each page shows **Last updated: YYYY-MM-DD**. To mark a release, change the `rel
 - GitHub Pages hosts the HTML tools only. Switching tools unloads the workbook, so load the file again on the next page.
 - Python never modifies the workbook.
 - Validation and reporting are separate workflows.
-- All business rules and controlled vocabularies are maintained in Excel.
+- Controlled vocabularies live in the workbook Lists sheet and can be maintained in Data Entry.
+- Configuration stays in the workbook and is not edited by the HTML tools.
 
 For full project details, see **`approach.md`**.

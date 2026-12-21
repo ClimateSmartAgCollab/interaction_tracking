@@ -22,7 +22,7 @@ The Python application only:
 
 The Python application never modifies workbook contents.
 
-All workbook corrections are performed manually by users after reviewing generated reports.
+Day-to-day workbook corrections are performed in Data Entry. Users export a new versioned workbook copy; the HTML tools never overwrite the file that was opened.
 
 Day-to-day review uses self-contained HTML files that run in the browser with no server and no Python runtime:
 
@@ -35,7 +35,7 @@ Open the hosted toolkit at `https://climatesmartagcollab.github.io/interaction_t
 
 Usual sequence:
 
-1. Create or update records in Data Entry
+1. Create, update, or maintain records and list values in Data Entry
 2. Check workbook quality in Validation
 3. Review results in the Dashboard
 
