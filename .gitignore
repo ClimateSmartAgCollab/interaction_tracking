@@ -23,6 +23,7 @@ runs/
 !validation.html
 !data_entry.html
 !dashboard.html
+!tracker.html
 
 # Generated PDF reports
 *.pdf
